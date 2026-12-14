@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSocket } from '../hooks/useSocket';
 import { useStageView } from '../hooks/useStageView';
 import { DockHeader } from '../components/DockHeader';
+import { Button } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/EmptyState';
+import { MessageBanner } from '../components/ui/MessageBanner';
+import { controlClass } from '../components/ui/Field';
 import type { MediaPlaylistItem } from '../types';
 
 const TYPE_LABEL: Record<string, string> = {
@@ -65,9 +69,6 @@ export default function SlidesDock() {
     return preview.startsWith('data:') ? preview : `data:image/jpeg;base64,${preview}`;
   };
 
-  const buttonClass =
-    'flex-1 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-white font-semibold py-2 px-1 rounded text-xs transition';
-
   const handleGoto = () => {
     const idx = parseInt(gotoValue, 10);
     if (!isNaN(idx) && data) {
@@ -77,140 +78,130 @@ export default function SlidesDock() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 p-3 flex flex-col gap-3">
+    <div className="flex min-h-screen flex-col gap-3 bg-ohc-canvas p-3 text-ohc-text">
       <DockHeader
-        icon="🖼️"
         title="Slides"
         subtitle="Playlist de mídia"
-        accent="bg-sky-600"
+        accent="bg-ohc-slides-strong"
         connected={connected}
         holyricsConnected={state?.connected ?? false}
         version={__APP_VERSION__}
       />
 
-      <div className="bg-slate-800 rounded">
+      <section className="overflow-hidden rounded-xl bg-ohc-surface">
         <button
           type="button"
           onClick={() => setPlaylistOpen((v) => !v)}
-          className="w-full flex items-center justify-between px-3 py-2 text-sm font-semibold text-slate-300"
+          aria-expanded={playlistOpen}
+          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] font-semibold text-ohc-text"
         >
           <span>Playlist de mídia ({playlist.length})</span>
-          <span>{playlistOpen ? '▲' : '▼'}</span>
+          <span className="text-ohc-muted">{playlistOpen ? '▲' : '▼'}</span>
         </button>
         {playlistOpen && (
-          <div className="px-2 pb-2 max-h-40 overflow-auto space-y-1">
-            {playlistError && <div className="text-xs text-red-400 px-1">{playlistError}</div>}
+          <div className="space-y-1 px-2 pb-2">
+            {playlistError && <MessageBanner tone="error">{playlistError}</MessageBanner>}
             {playlist.length === 0 && !playlistError && (
-              <div className="text-xs text-slate-500 px-1">Playlist vazia.</div>
+              <EmptyState title="Playlist vazia" hint="Adicione mídias no Holyrics para exibi-las aqui." />
             )}
             {playlist.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between gap-2 bg-slate-900 rounded px-2 py-1.5"
+                className="flex items-center justify-between gap-2 rounded-lg bg-ohc-canvas px-2 py-1.5"
               >
                 <div className="min-w-0">
-                  <div className="text-sm font-medium truncate">{item.name || '(sem nome)'}</div>
-                  <div className="text-xs text-slate-500">{TYPE_LABEL[item.type] || item.type}</div>
+                  <p className="truncate text-[13px] font-medium">{item.name || '(sem nome)'}</p>
+                  <p className="truncate text-[11px] text-ohc-muted">{TYPE_LABEL[item.type] || item.type}</p>
                 </div>
-                <button
+                <Button
+                  variant="success"
+                  className="flex-none px-2 py-1"
                   onClick={() => sendCommand('showMedia', { id: item.id })}
-                  className="flex-shrink-0 bg-green-700 hover:bg-green-600 px-2 py-1 rounded text-xs"
                 >
                   Exibir
-                </button>
+                </Button>
               </div>
             ))}
             <button
+              type="button"
               onClick={loadPlaylist}
-              className="w-full text-xs text-slate-400 hover:text-slate-200 py-1"
+              className="w-full py-1 text-[11px] text-ohc-muted hover:text-ohc-text"
             >
               Atualizar playlist
             </button>
-            <p className="text-[10px] leading-tight text-slate-500 px-1">
+            <p className="px-1 text-[11px] leading-tight text-ohc-muted">
               Arquivos externos (PPT/ODP) podem abrir em outro programa e não ser controláveis pela API.
             </p>
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="text-xs text-slate-400">
-        {data ? `${data.name || data.type} • ${data.slide_number}/${data.total_slides}` : '—'}
-      </div>
-
-      <div className="flex-1 bg-slate-800 rounded p-2 flex flex-col items-center justify-center gap-2">
+      <section className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl bg-ohc-surface p-2">
         {stageView.src ? (
           <img
             src={stageView.src}
             alt="Prévia do Holyrics"
-            className="max-w-full max-h-48 rounded border border-slate-600"
+            className="max-h-48 w-full rounded-lg border border-ohc-border object-contain"
           />
         ) : currentSlide?.preview ? (
           <img
             src={previewUrl(currentSlide.preview)}
             alt="Slide atual"
-            className="max-w-full max-h-48 rounded border border-slate-600"
+            className="max-h-48 w-full rounded-lg border border-ohc-border object-contain"
           />
         ) : (
-          <div className="text-slate-400 text-sm">Sem prévia disponível</div>
+          <p className="py-8 text-[13px] text-ohc-muted">Sem prévia disponível</p>
         )}
 
-        <div className="text-[10px] text-slate-500">
+        <p className="text-[11px] text-ohc-muted">
           {stageView.src
             ? 'Prévia do Holyrics (stage view, 1280x720)'
             : stageView.error
               ? `Stage view: ${stageView.error}`
               : 'Prévia da API do Holyrics'}
-        </div>
+        </p>
 
-        <div className="flex gap-2 w-full justify-center">
+        <div className="flex w-full justify-center gap-2">
           {prevSlide?.preview && (
             <img
               src={previewUrl(prevSlide.preview)}
               alt="Anterior"
-              className="h-16 rounded border border-slate-600 opacity-70"
+              className="h-16 rounded-lg border border-ohc-border opacity-70"
             />
           )}
           {nextSlide?.preview && (
             <img
               src={previewUrl(nextSlide.preview)}
               alt="Próximo"
-              className="h-16 rounded border border-slate-600 opacity-70"
+              className="h-16 rounded-lg border border-ohc-border opacity-70"
             />
           )}
         </div>
-      </div>
+      </section>
 
-      <div className="h-4 text-xs text-center">
+      <div className="min-h-[1.75rem]">
         {feedback && (
-          <span className={feedback.startsWith('Falha') ? 'text-red-400' : 'text-green-400'}>{feedback}</span>
+          <MessageBanner tone={feedback.startsWith('Falha') ? 'error' : 'success'}>
+            {feedback}
+          </MessageBanner>
         )}
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <button
-          className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs py-1.5 rounded"
-          onClick={() => sendCommand('toggleF9')}
-        >
-          Tela vazia
-        </button>
-        <button
-          className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs py-1.5 rounded"
-          onClick={() => sendCommand('toggleF10')}
-        >
-          Tela preta
-        </button>
+        <Button onClick={() => sendCommand('toggleF9')}>Tela vazia</Button>
+        <Button onClick={() => sendCommand('toggleF10')}>Tela preta</Button>
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        <button className={buttonClass} onClick={() => sendCommand('previous')}>
-          ⏮ Anterior
-        </button>
-        <button className={buttonClass} onClick={() => sendCommand('close')}>
-          ✕ Fechar
-        </button>
-        <button className={buttonClass} onClick={() => sendCommand('next')}>
-          Próximo ⏭
-        </button>
+        <Button className="py-3" onClick={() => sendCommand('previous')}>
+          Anterior
+        </Button>
+        <Button variant="danger" className="py-3" onClick={() => sendCommand('close')}>
+          Fechar
+        </Button>
+        <Button variant="primary" className="py-3" onClick={() => sendCommand('next')}>
+          Próximo
+        </Button>
       </div>
 
       <div className="flex gap-2">
@@ -219,12 +210,13 @@ export default function SlidesDock() {
           min={1}
           value={gotoValue}
           onChange={(e) => setGotoValue(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleGoto()}
           placeholder="Ir para slide"
-          className="flex-1 bg-slate-800 border border-slate-600 rounded px-2 py-1 text-sm"
+          className={`${controlClass} flex-1`}
         />
-        <button className="bg-blue-700 hover:bg-blue-600 px-3 py-1 rounded text-sm" onClick={handleGoto}>
+        <Button variant="primary" className="px-3" onClick={handleGoto}>
           Ir
-        </button>
+        </Button>
       </div>
     </div>
   );

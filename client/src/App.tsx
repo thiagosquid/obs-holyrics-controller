@@ -4,6 +4,7 @@ import LyricsDock from './pages/LyricsDock';
 import BibleDock from './pages/BibleDock';
 import SlidesDock from './pages/SlidesDock';
 import PresenterPage from './pages/PresenterPage';
+import LowerThirdOverlay from './pages/LowerThirdOverlay';
 
 function App() {
   return (
@@ -13,6 +14,7 @@ function App() {
       <Route path="/bible" element={<BibleDock />} />
       <Route path="/slides" element={<SlidesDock />} />
       <Route path="/presenter" element={<PresenterPage />} />
+      <Route path="/lowerthird" element={<LowerThirdOverlay />} />
       <Route path="*" element={<AdminPage />} />
     </Routes>
   );

@@ -138,3 +138,34 @@ export interface BibleBook {
   name: string;
   abbrev: string;
 }
+
+export type LowerThirdPosition =
+  | 'top-left'
+  | 'top-center'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-center'
+  | 'bottom-right';
+
+export interface LowerThirdStyle {
+  title: string;
+  subtitle: string;
+  backgroundColor: string;
+  textColor: string;
+  position: LowerThirdPosition;
+  fontSize: number;
+}
+
+export interface LowerThirdPreset {
+  id: string;
+  name: string;
+  style: LowerThirdStyle;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LowerThirdState {
+  presets: LowerThirdPreset[];
+  activePresetId: string | null;
+  updatedAt?: string;
+}

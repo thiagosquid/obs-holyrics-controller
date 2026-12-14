@@ -1,10 +1,17 @@
 import { Server as HttpServer } from 'http';
 import { Server as SocketServer, Socket } from 'socket.io';
 import bcrypt from 'bcryptjs';
-import type { AppSettings, ClientInfo, PresenterPermission, PresentationState } from './types';
+import type {
+  AppSettings,
+  ClientInfo,
+  LowerThirdState,
+  PresenterPermission,
+  PresentationState,
+} from './types';
 import { StateManager } from './stateManager';
 import { CommandQueue } from './commandQueue';
 import { SessionManager } from './sessionManager';
+import { LowerThirdService } from './lowerThirdService';
 import { logger } from './logger';
 
 export function createWebSocket(
@@ -12,7 +19,8 @@ export function createWebSocket(
   settings: AppSettings,
   stateManager: StateManager,
   commandQueue: CommandQueue,
-  sessionManager: SessionManager
+  sessionManager: SessionManager,
+  lowerThirdService: LowerThirdService
 ) {
   const io = new SocketServer(httpServer, {
     cors: { origin: '*' },
@@ -54,7 +62,8 @@ export function createWebSocket(
     if (
       referer.includes('/lyrics') ||
       referer.includes('/slides') ||
-      referer.includes('/bible')
+      referer.includes('/bible') ||
+      referer.includes('/lowerthird')
     ) {
       (socket as any).clientInfo = {
         socketId: socket.id,
@@ -77,6 +86,7 @@ export function createWebSocket(
 
     // Envia estado atual
     socket.emit('state', stateManager.getState());
+    socket.emit('lowerThird', lowerThirdService.getState());
 
     socket.on('command', async (payload: { type: string; params?: Record<string, unknown> }) => {
       const info = clients.get(socket.id);
@@ -123,8 +133,12 @@ export function createWebSocket(
     const onStateChange = (state: PresentationState) => socket.emit('state', state);
     stateManager.on('change', onStateChange);
 
+    const onLowerThird = (state: LowerThirdState) => socket.emit('lowerThird', state);
+    lowerThirdService.on('change', onLowerThird);
+
     socket.on('disconnect', () => {
       stateManager.off('change', onStateChange);
+      lowerThirdService.off('change', onLowerThird);
       clients.delete(socket.id);
       logger.info(`Cliente desconectado: ${info.isAdmin ? 'admin' : info.isDock ? 'dock' : info.sessionId || 'anon'}`);
     });

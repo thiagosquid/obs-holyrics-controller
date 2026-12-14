@@ -12,6 +12,7 @@ import { StateManager } from './stateManager';
 import { CommandQueue } from './commandQueue';
 import { SessionManager } from './sessionManager';
 import { StageViewService } from './stageViewService';
+import { LowerThirdService } from './lowerThirdService';
 import { createApiRouter } from './routes/api';
 import { createWebSocket } from './websocket';
 
@@ -50,13 +51,15 @@ export function createOHCServer(settings: AppSettings): OHCHandle {
   );
   const sessionManager = new SessionManager();
   const stageViewService = new StageViewService(settings);
+  const lowerThirdService = new LowerThirdService();
 
   const { io, disconnectSession, getClients } = createWebSocket(
     server,
     settings,
     stateManager,
     commandQueue,
-    sessionManager
+    sessionManager,
+    lowerThirdService
   );
 
   app.use(
@@ -65,6 +68,7 @@ export function createOHCServer(settings: AppSettings): OHCHandle {
       onSessionRevoked: disconnectSession,
       getClients,
       stageViewService,
+      lowerThirdService,
     })
   );
 
@@ -73,7 +77,7 @@ export function createOHCServer(settings: AppSettings): OHCHandle {
   app.use(express.static(publicDir));
 
   // Redirecionamentos amigáveis
-  for (const route of ['/admin', '/lyrics', '/bible', '/slides', '/presenter']) {
+  for (const route of ['/admin', '/lyrics', '/bible', '/slides', '/presenter', '/lowerthird']) {
     app.get(route, (_req, res) => res.sendFile(indexHtml));
   }
 

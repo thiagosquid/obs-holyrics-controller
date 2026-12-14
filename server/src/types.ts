@@ -104,3 +104,34 @@ export interface ClientInfo {
   connectedAt: string;
   ip?: string;
 }
+
+export type LowerThirdPosition =
+  | 'top-left'
+  | 'top-center'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-center'
+  | 'bottom-right';
+
+export interface LowerThirdStyle {
+  title: string;
+  subtitle: string;
+  backgroundColor: string; // hex "#RRGGBB" ou "rgba(...)" para transparência
+  textColor: string; // hex "#RRGGBB"
+  position: LowerThirdPosition;
+  fontSize: number; // px do título
+}
+
+export interface LowerThirdPreset {
+  id: string;
+  name: string;
+  style: LowerThirdStyle;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LowerThirdState {
+  presets: LowerThirdPreset[];
+  activePresetId: string | null; // null = nada exibido
+  updatedAt?: string;
+}

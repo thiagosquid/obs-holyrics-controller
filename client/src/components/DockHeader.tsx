@@ -1,11 +1,9 @@
 import { ConnectionBadge } from './ConnectionBadge';
 
 interface DockHeaderProps {
-  /** Emoji que identifica o dock (ex.: 🎤, 🖼️, 📖). */
-  icon: string;
   title: string;
   subtitle?: string;
-  /** Classe Tailwind de fundo do selo do ícone (ex.: bg-emerald-600). */
+  /** Classe Tailwind de fundo do selo (ex.: bg-ohc-lyrics-strong). */
   accent: string;
   connected: boolean;
   holyricsConnected: boolean;
@@ -14,12 +12,11 @@ interface DockHeaderProps {
 }
 
 /**
- * Cabeçalho unificado dos docks do OBS: selo com ícone colorido, título,
- * subtítulo opcional, versão e o status de conexão — para identificar cada
- * dock de relance e manter a aparência consistente entre eles.
+ * Cabeçalho unificado dos docks do OBS: selo com o monograma do dock, título,
+ * subtítulo, versão e status de conexão. Ícones definitivos entram no lugar do
+ * monograma quando o conjunto de ícones do projeto existir.
  */
 export function DockHeader({
-  icon,
   title,
   subtitle,
   accent,
@@ -30,17 +27,17 @@ export function DockHeader({
   return (
     <header className="flex items-center gap-3">
       <span
-        className={`flex-shrink-0 w-9 h-9 rounded-lg ${accent} flex items-center justify-center text-lg leading-none`}
+        className={`flex h-9 w-9 flex-none items-center justify-center rounded-lg text-sm font-semibold text-white ${accent}`}
       >
-        {icon}
+        {title.charAt(0)}
       </span>
       <div className="min-w-0 flex-1">
-        <h1 className="text-sm font-bold text-slate-100 leading-tight truncate">{title}</h1>
+        <h1 className="truncate text-sm font-semibold leading-tight text-ohc-text">{title}</h1>
         {subtitle && (
-          <p className="text-[11px] text-slate-400 leading-tight mt-0.5 truncate">{subtitle}</p>
+          <p className="mt-0.5 truncate text-[11px] leading-tight text-ohc-muted">{subtitle}</p>
         )}
       </div>
-      {version && <span className="text-[10px] text-slate-500 flex-shrink-0">v{version}</span>}
+      {version && <span className="flex-none text-[11px] text-ohc-muted">v{version}</span>}
       <ConnectionBadge connected={connected} holyricsConnected={holyricsConnected} />
     </header>
   );

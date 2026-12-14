@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSocket } from '../hooks/useSocket';
 import { DockHeader } from '../components/DockHeader';
+import { Button } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/EmptyState';
+import { MessageBanner } from '../components/ui/MessageBanner';
 import type { LyricsPlaylistItem } from '../types';
 
 export default function LyricsDock() {
@@ -42,101 +45,93 @@ export default function LyricsDock() {
     return () => clearTimeout(timer);
   }, [commandResult]);
 
-  const buttonClass =
-    'flex-1 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-white font-semibold py-3 px-2 rounded transition';
-
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 p-3 flex flex-col gap-3">
+    <div className="flex min-h-screen flex-col gap-3 bg-ohc-canvas p-3 text-ohc-text">
       <DockHeader
-        icon="🎤"
         title="Letras"
         subtitle="Playlist de letras"
-        accent="bg-emerald-600"
+        accent="bg-ohc-lyrics-strong"
         connected={connected}
         holyricsConnected={state?.connected ?? false}
         version={__APP_VERSION__}
       />
 
-      <div className="bg-slate-800 rounded">
+      <section className="overflow-hidden rounded-xl bg-ohc-surface">
         <button
           type="button"
           onClick={() => setPlaylistOpen((v) => !v)}
-          className="w-full flex items-center justify-between px-3 py-2 text-sm font-semibold text-slate-300"
+          aria-expanded={playlistOpen}
+          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] font-semibold text-ohc-text"
         >
           <span>Playlist de letras ({playlist.length})</span>
-          <span>{playlistOpen ? '▲' : '▼'}</span>
+          <span className="text-ohc-muted">{playlistOpen ? '▲' : '▼'}</span>
         </button>
         {playlistOpen && (
-          <div className="px-2 pb-2 max-h-48 overflow-auto space-y-1">
-            {playlistError && <div className="text-xs text-red-400 px-1">{playlistError}</div>}
+          <div className="space-y-1 px-2 pb-2">
+            {playlistError && <MessageBanner tone="error">{playlistError}</MessageBanner>}
             {playlist.length === 0 && !playlistError && (
-              <div className="text-xs text-slate-500 px-1">Playlist vazia.</div>
+              <EmptyState title="Playlist vazia" hint="Conecte o Holyrics para carregar as letras." />
             )}
             {playlist.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between gap-2 bg-slate-900 rounded px-2 py-1.5"
+                className="flex items-center justify-between gap-2 rounded-lg bg-ohc-canvas px-2 py-1.5"
               >
                 <div className="min-w-0">
-                  <div className="text-sm font-medium truncate">{item.title || '(sem título)'}</div>
-                  <div className="text-xs text-slate-500 truncate">{item.artist || ''}</div>
+                  <p className="truncate text-[13px] font-medium">{item.title || '(sem título)'}</p>
+                  <p className="truncate text-[11px] text-ohc-muted">{item.artist || ''}</p>
                 </div>
-                <button
+                <Button
+                  variant="success"
+                  className="flex-none px-2 py-1"
                   onClick={() => sendCommand('showLyrics', { id: item.id })}
-                  className="flex-shrink-0 bg-green-700 hover:bg-green-600 px-2 py-1 rounded text-xs"
                 >
                   Exibir
-                </button>
+                </Button>
               </div>
             ))}
             <button
+              type="button"
               onClick={loadPlaylist}
-              className="w-full text-xs text-slate-400 hover:text-slate-200 py-1"
+              className="w-full py-1 text-[11px] text-ohc-muted hover:text-ohc-text"
             >
               Atualizar playlist
             </button>
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="flex-1 bg-slate-800 rounded p-3 overflow-auto">
-        <div className="text-xs text-slate-400 mb-1">
-          {data ? `${data.name || data.type} • ${data.slide_number}/${data.total_slides}` : '—'}
+      <section className="flex flex-1 flex-col gap-2 rounded-xl bg-ohc-surface p-3">
+        <div className="flex items-center justify-between gap-2 text-[11px] text-ohc-muted">
+          <span className="truncate">{data ? data.name || data.type : 'Aguardando o Holyrics'}</span>
+          <span className="flex-none">{data ? `${data.slide_number}/${data.total_slides}` : '—'}</span>
         </div>
-        <div className="text-lg leading-relaxed whitespace-pre-wrap">{text}</div>
-      </div>
+        <p className="whitespace-pre-wrap text-lg leading-relaxed">{text}</p>
+      </section>
 
-      <div className="h-5 text-xs text-center">
+      <div className="min-h-[1.75rem]">
         {feedback && (
-          <span className={feedback.startsWith('Falha') ? 'text-red-400' : 'text-green-400'}>{feedback}</span>
+          <MessageBanner tone={feedback.startsWith('Falha') ? 'error' : 'success'}>
+            {feedback}
+          </MessageBanner>
         )}
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <button
-          className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm py-2 rounded"
-          onClick={() => sendCommand('toggleF9')}
-        >
-          Tela vazia
-        </button>
-        <button
-          className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm py-2 rounded"
-          onClick={() => sendCommand('toggleF10')}
-        >
-          Tela preta
-        </button>
+        <Button onClick={() => sendCommand('toggleF9')}>Tela vazia</Button>
+        <Button onClick={() => sendCommand('toggleF10')}>Tela preta</Button>
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        <button className={buttonClass} onClick={() => sendCommand('previous')}>
-          ⏮ Anterior
-        </button>
-        <button className={buttonClass} onClick={() => sendCommand('close')}>
-          ✕ Fechar
-        </button>
-        <button className={buttonClass} onClick={() => sendCommand('next')}>
-          Próximo ⏭
-        </button>
+        <Button className="py-3" onClick={() => sendCommand('previous')}>
+          Anterior
+        </Button>
+        <Button variant="danger" className="py-3" onClick={() => sendCommand('close')}>
+          Fechar
+        </Button>
+        <Button variant="primary" className="py-3" onClick={() => sendCommand('next')}>
+          Próximo
+        </Button>
       </div>
     </div>
   );

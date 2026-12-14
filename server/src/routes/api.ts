@@ -2,12 +2,13 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import fs from 'fs';
 import path from 'path';
-import type { AppSettings, ClientInfo } from '../types';
+import type { AppSettings, ClientInfo, LowerThirdStyle } from '../types';
 import { saveSettings, LOGS_DIR } from '../config';
 import { HolyricsApiService } from '../holyricsApiService';
 import { StateManager } from '../stateManager';
 import { SessionManager } from '../sessionManager';
 import { StageViewService } from '../stageViewService';
+import { LowerThirdService, sanitizeLowerThirdStyle } from '../lowerThirdService';
 import { getLocalIp } from '../network';
 import { buildCompatibility } from '../compatibility';
 import { logger } from '../logger';
@@ -17,6 +18,7 @@ interface RouterDeps {
   onSessionRevoked: (sessionToken: string) => void;
   getClients: () => ClientInfo[];
   stageViewService: StageViewService;
+  lowerThirdService: LowerThirdService;
 }
 
 function clampInt(value: unknown, fallback: number, min: number, max: number): number {
@@ -51,7 +53,8 @@ export function createApiRouter(
     if (
       referer.includes('/lyrics') ||
       referer.includes('/slides') ||
-      referer.includes('/bible')
+      referer.includes('/bible') ||
+      referer.includes('/lowerthird')
     ) {
       return next();
     }
@@ -424,6 +427,57 @@ export function createApiRouter(
       Array.isArray(permissions) ? permissions : []
     );
     res.json({ status: ok ? 'ok' : 'error' });
+  });
+
+  // Lower thirds: leitura pública para o overlay do OBS (Browser Source sem senha)
+  router.get('/lower-thirds/state', (req, res) => {
+    res.json({ status: 'ok', ...deps.lowerThirdService.getState() });
+  });
+
+  router.get('/admin/lower-thirds', requireAdmin, (req, res) => {
+    res.json({ status: 'ok', ...deps.lowerThirdService.getState() });
+  });
+
+  router.post('/admin/lower-thirds', requireAdmin, (req, res) => {
+    const name = String(req.body?.name || '').trim().slice(0, 100);
+    if (!name) return res.status(400).json({ status: 'error', error: 'Nome ausente' });
+
+    const preset = deps.lowerThirdService.create({
+      name,
+      style: sanitizeLowerThirdStyle(req.body?.style),
+    });
+    res.json({ status: 'ok', preset });
+  });
+
+  router.post('/admin/lower-thirds/active', requireAdmin, (req, res) => {
+    const rawId = req.body?.id;
+    const id = rawId === undefined || rawId === null || rawId === '' ? null : String(rawId);
+    const ok = deps.lowerThirdService.setActive(id);
+    if (!ok) return res.status(404).json({ status: 'error', error: 'Preset não encontrado' });
+    res.json({ status: 'ok', ...deps.lowerThirdService.getState() });
+  });
+
+  router.post('/admin/lower-thirds/:id', requireAdmin, (req, res) => {
+    const patch: { name?: string; style?: Partial<LowerThirdStyle> } = {};
+
+    if (req.body?.name !== undefined) {
+      const name = String(req.body.name || '').trim().slice(0, 100);
+      if (!name) return res.status(400).json({ status: 'error', error: 'Nome ausente' });
+      patch.name = name;
+    }
+    if (req.body?.style && typeof req.body.style === 'object') {
+      patch.style = req.body.style as Partial<LowerThirdStyle>;
+    }
+
+    const preset = deps.lowerThirdService.update(req.params.id, patch);
+    if (!preset) return res.status(404).json({ status: 'error', error: 'Preset não encontrado' });
+    res.json({ status: 'ok', preset });
+  });
+
+  router.post('/admin/lower-thirds/:id/delete', requireAdmin, (req, res) => {
+    const ok = deps.lowerThirdService.remove(req.params.id);
+    if (!ok) return res.status(404).json({ status: 'error', error: 'Preset não encontrado' });
+    res.json({ status: 'ok' });
   });
 
   router.get('/admin/library/songs', requireAdmin, async (req, res) => {

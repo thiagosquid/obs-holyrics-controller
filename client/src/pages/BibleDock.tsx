@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useStageView } from '../hooks/useStageView';
 import { useSocket } from '../hooks/useSocket';
 import { DockHeader } from '../components/DockHeader';
+import { Button } from '../components/ui/Button';
+import { Field, controlClass } from '../components/ui/Field';
 import type { BibleBook, BibleVersion } from '../types';
 
 export default function BibleDock() {
@@ -155,57 +157,38 @@ export default function BibleDock() {
     }
   };
 
-  const inputClass =
-    'w-full bg-slate-900 border border-slate-600 rounded px-2 py-1.5 text-sm text-slate-100';
-  const labelClass = 'block text-[11px] uppercase tracking-wide text-slate-400 mb-1';
-
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 p-3 flex flex-col gap-3">
+    <div className="flex min-h-screen flex-col gap-3 bg-ohc-canvas p-3 text-ohc-text">
       <DockHeader
-        icon="📖"
         title="Bíblia"
         subtitle="Versículo rápido"
-        accent="bg-amber-600"
+        accent="bg-ohc-bible-strong"
         connected={connected}
         holyricsConnected={state?.connected ?? false}
         version={__APP_VERSION__}
       />
 
-      <div className="relative bg-black rounded-lg overflow-hidden border border-slate-700 aspect-video max-h-44 flex items-center justify-center">
+      <div className="relative flex aspect-video max-h-44 items-center justify-center overflow-hidden rounded-lg border border-ohc-border bg-black">
         {stageView.src ? (
-          <img
-            src={stageView.src}
-            alt="Prévia atual"
-            className="w-full h-full object-contain"
-          />
+          <img src={stageView.src} alt="Prévia atual" className="h-full w-full object-contain" />
         ) : (
-          <span className="text-xs text-slate-500">Prévia indisponível</span>
+          <span className="text-[11px] text-ohc-muted">Prévia indisponível</span>
         )}
       </div>
-      <div className="text-[10px] text-slate-500 -mt-2">Prévia atual</div>
 
       <div className="grid grid-cols-2 gap-2">
-        <button
-          onClick={() => navigate('previous')}
-          disabled={busy}
-          className="bg-slate-700 hover:bg-slate-600 disabled:bg-slate-800 disabled:text-slate-500 text-white font-semibold py-2 rounded text-sm"
-        >
-          ⏮ Anterior
-        </button>
-        <button
-          onClick={() => navigate('next')}
-          disabled={busy}
-          className="bg-slate-700 hover:bg-slate-600 disabled:bg-slate-800 disabled:text-slate-500 text-white font-semibold py-2 rounded text-sm"
-        >
-          Próximo ⏭
-        </button>
+        <Button block disabled={busy} onClick={() => navigate('previous')}>
+          Anterior
+        </Button>
+        <Button block disabled={busy} onClick={() => navigate('next')}>
+          Próximo
+        </Button>
       </div>
 
-      <div className="space-y-2">
-        <div>
-          <label className={labelClass}>Versão</label>
+      <div className="flex flex-col gap-2">
+        <Field label="Versão">
           <select
-            className={inputClass}
+            className={controlClass}
             value={version}
             onChange={(e) => changeVersion(e.target.value)}
             disabled={loading || versions.length === 0}
@@ -216,12 +199,11 @@ export default function BibleDock() {
               </option>
             ))}
           </select>
-        </div>
+        </Field>
 
-        <div>
-          <label className={labelClass}>Livro</label>
+        <Field label="Livro">
           <select
-            className={inputClass}
+            className={controlClass}
             value={bookId}
             onChange={(e) => setBookId(e.target.value)}
             disabled={loading || books.length === 0}
@@ -232,67 +214,53 @@ export default function BibleDock() {
               </option>
             ))}
           </select>
-        </div>
+        </Field>
 
         <div className="grid grid-cols-3 gap-2">
-          <div>
-            <label className={labelClass}>Capítulo</label>
+          <Field label="Capítulo">
             <input
-              className={inputClass}
+              className={controlClass}
               type="number"
               min={1}
               value={chapter}
               onChange={(e) => setChapter(e.target.value)}
             />
-          </div>
-          <div>
-            <label className={labelClass}>Versículo</label>
+          </Field>
+          <Field label="Versículo">
             <input
-              className={inputClass}
+              className={controlClass}
               type="number"
               min={1}
               value={verse}
               onChange={(e) => setVerse(e.target.value)}
             />
-          </div>
-          <div>
-            <label className={labelClass}>Até (opcional)</label>
+          </Field>
+          <Field label="Até (opcional)">
             <input
-              className={inputClass}
+              className={controlClass}
               type="number"
               min={1}
               value={verseEnd}
               onChange={(e) => setVerseEnd(e.target.value)}
             />
-          </div>
+          </Field>
         </div>
 
-        <div className="text-xs text-slate-400">
-          Referência:{' '}
-          <span className="text-slate-200">{buildReference() || '—'}</span>
-        </div>
+        <p className="text-[11px] text-ohc-muted">
+          Referência: <span className="text-ohc-text">{buildReference() || '—'}</span>
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 mt-auto">
-        <button
-          onClick={showVerse}
-          disabled={busy || loading}
-          className="bg-blue-700 hover:bg-blue-600 disabled:bg-slate-700 disabled:text-slate-400 text-white font-semibold py-2.5 rounded"
-        >
+      <div className="mt-auto grid grid-cols-1 gap-2">
+        <Button variant="primary" block className="py-2.5" disabled={busy || loading} onClick={showVerse}>
           Exibir versículo
-        </button>
-        <button
-          onClick={closeQuick}
-          disabled={busy}
-          className="bg-amber-700 hover:bg-amber-600 disabled:bg-slate-700 disabled:text-slate-400 text-white font-semibold py-2 rounded"
-        >
+        </Button>
+        <Button variant="warn" block className="py-2" disabled={busy} onClick={closeQuick}>
           Fechar versículo rápido
-        </button>
+        </Button>
       </div>
 
-      <div className="min-h-[2.5rem] text-xs text-slate-300">
-        {message}
-      </div>
+      <div className="min-h-[2.5rem] text-[11px] text-ohc-muted">{message}</div>
     </div>
   );
 }

@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import * as QRCode from 'qrcode';
 import { useSocket } from '../hooks/useSocket';
-import { ConnectionBadge } from '../components/ConnectionBadge';
+import { AdminShell } from './admin/AdminShell';
+import { IniciarSection } from './admin/IniciarSection';
+import { LoginScreen } from './admin/LoginScreen';
+import { ADMIN_NAV, type AdminSection } from './admin/nav';
+import { cardClass, inputClass, labelClass } from './admin/classes';
+import LowerThirdManager from '../components/LowerThirdManager';
 import type {
   AppSettings,
   BibleBook,
@@ -95,6 +100,8 @@ export default function AdminPage() {
   const [bibleLoading, setBibleLoading] = useState(false);
   const [verseQuick, setVerseQuick] = useState(true);
   const [quickMessage, setQuickMessage] = useState('');
+
+  const [section, setSection] = useState<AdminSection>('operar');
 
   const { connected, state, sendCommand } = useSocket({ adminPassword: password });
 
@@ -400,47 +407,23 @@ export default function AdminPage() {
   };
 
   if (!loggedIn) {
-    return (
-      <div className="min-h-screen bg-slate-900 text-slate-100 flex items-center justify-center p-4">
-        <div className="bg-slate-800 p-6 rounded-lg w-full max-w-sm">
-          <h1 className="text-xl font-bold mb-4">Painel Administrativo</h1>
-          <input
-            type="password"
-            value={inputPassword}
-            onChange={(e) => setInputPassword(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && login()}
-            placeholder="Senha administrativa"
-            className="w-full bg-slate-900 border border-slate-600 rounded p-2 mb-3"
-          />
-          <button
-            onClick={login}
-            className="w-full bg-blue-700 hover:bg-blue-600 text-white font-semibold py-2 rounded"
-          >
-            Entrar
-          </button>
-        </div>
-      </div>
-    );
+    return <LoginScreen value={inputPassword} onChange={setInputPassword} onSubmit={login} />;
   }
 
-  const inputClass = 'w-full bg-slate-900 border border-slate-600 rounded p-2 text-sm';
-  const labelClass = 'block text-xs text-slate-400 mb-1';
-  const cardClass = 'bg-slate-800 p-4 rounded-lg space-y-3';
+  const sectionTitle = ADMIN_NAV.find((item) => item.key === section)?.label ?? 'Operar';
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 p-3 sm:p-4 space-y-4 max-w-5xl mx-auto">
-      <header className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <h1 className="text-xl font-bold">Administração</h1>
-          {status?.server?.version && (
-            <span className="text-xs font-medium text-slate-400 bg-slate-800 px-2 py-1 rounded">
-              OHC v{status.server.version}
-            </span>
-          )}
-        </div>
-        <ConnectionBadge connected={connected} holyricsConnected={state?.connected ?? false} />
-      </header>
+    <>
+      <AdminShell
+        section={section}
+        onSection={setSection}
+        title={sectionTitle}
+        version={status?.server?.version ?? __APP_VERSION__}
+        connected={connected}
+        holyricsConnected={state?.connected ?? false}
+      >
 
+        {section === 'operar' && (
       <section className={cardClass}>
         <h2 className="font-semibold">Status</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
@@ -449,13 +432,13 @@ export default function AdminPage() {
           <div>Versão: {status?.holyrics?.version || '—'}</div>
           <div>Atualizado: {status?.lastUpdate ? formatTime(status.lastUpdate) : '—'}</div>
         </div>
-        <div className="text-sm text-slate-300">
+        <div className="text-sm text-ohc-text">
           Apresentação:{' '}
           {status?.presentation
             ? `${status.presentation.name || status.presentation.type} (${status.presentation.slide_number}/${status.presentation.total_slides})`
             : 'nenhuma'}
         </div>
-        <div className="text-sm text-slate-300">
+        <div className="text-sm text-ohc-text">
           Stage view:{' '}
           {stageViewStatus
             ? stageViewStatus.available
@@ -466,168 +449,56 @@ export default function AdminPage() {
             : '—'}
         </div>
         <div className="flex gap-2 flex-wrap">
-          <button onClick={() => sendCommand('previous')} className="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded text-sm">Anterior</button>
-          <button onClick={() => sendCommand('next')} className="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded text-sm">Próximo</button>
-          <button onClick={() => sendCommand('close')} className="bg-red-700 hover:bg-red-600 px-4 py-2 rounded text-sm">Fechar</button>
-          <button onClick={closeQuick} className="bg-amber-700 hover:bg-amber-600 px-4 py-2 rounded text-sm">Fechar apresentação rápida</button>
-          <button onClick={testConnection} className="bg-green-700 hover:bg-green-600 px-4 py-2 rounded text-sm">Testar conexão</button>
+          <button onClick={() => sendCommand('previous')} className="bg-ohc-surface2 hover:bg-slate-600 px-4 py-2 rounded text-sm">Anterior</button>
+          <button onClick={() => sendCommand('next')} className="bg-ohc-surface2 hover:bg-slate-600 px-4 py-2 rounded text-sm">Próximo</button>
+          <button onClick={() => sendCommand('close')} className="bg-ohc-danger-bg hover:bg-red-900 px-4 py-2 rounded text-sm">Fechar</button>
+          <button onClick={closeQuick} className="bg-ohc-warn-bg hover:bg-amber-900 px-4 py-2 rounded text-sm">Fechar apresentação rápida</button>
+          <button onClick={testConnection} className="bg-ohc-success-bg hover:bg-green-900 px-4 py-2 rounded text-sm">Testar conexão</button>
         </div>
-        {quickMessage && <p className="text-xs text-slate-300">{quickMessage}</p>}
+        {quickMessage && <p className="text-xs text-ohc-text">{quickMessage}</p>}
         {testResult && (
-          <pre className="text-xs bg-slate-900 p-2 rounded overflow-auto max-h-40">
+          <pre className="text-xs bg-ohc-canvas p-2 rounded overflow-auto max-h-40">
             {JSON.stringify(testResult, null, 2)}
           </pre>
         )}
       </section>
-
-      <section className={cardClass}>
-        <h2 className="font-semibold">Iniciar apresentação</h2>
-        <div className="flex flex-wrap gap-2">
-          {([
-            ['songs', 'Músicas'],
-            ['verse', 'Versículo'],
-            ['texts', 'Textos'],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => {
-                setLibraryTab(key);
-                setLibraryResults([]);
-                setLibraryMessage('');
-              }}
-              className={`px-3 py-1.5 rounded text-sm ${libraryTab === key ? 'bg-blue-700' : 'bg-slate-700 hover:bg-slate-600'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {libraryTab === 'verse' ? (
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div>
-                <label className={labelClass}>Versão</label>
-                <select
-                  className={inputClass}
-                  value={bibleVersion}
-                  onChange={(e) => changeBibleVersion(e.target.value)}
-                >
-                  {bibleVersions.map((v) => (
-                    <option key={v.key} value={v.key}>
-                      {v.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={labelClass}>Livro</label>
-                <select
-                  className={inputClass}
-                  value={bibleBookId}
-                  onChange={(e) => setBibleBookId(e.target.value)}
-                >
-                  {bibleBooks.map((b) => (
-                    <option key={b.id} value={String(b.id)}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={labelClass}>Capítulo</label>
-                <input
-                  className={inputClass}
-                  type="number"
-                  min={1}
-                  value={bibleChapter}
-                  onChange={(e) => setBibleChapter(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Versículo</label>
-                <input
-                  className={inputClass}
-                  type="number"
-                  min={1}
-                  value={bibleVerse}
-                  onChange={(e) => setBibleVerse(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
-              <div className="w-full sm:w-44">
-                <label className={labelClass}>Até o versículo (opcional)</label>
-                <input
-                  className={inputClass}
-                  type="number"
-                  min={1}
-                  value={bibleVerseEnd}
-                  onChange={(e) => setBibleVerseEnd(e.target.value)}
-                />
-              </div>
-              <button
-                onClick={showVerse}
-                className="bg-blue-700 hover:bg-blue-600 px-4 py-2 rounded text-sm whitespace-nowrap"
-              >
-                Exibir versículo
-              </button>
-              <div className="text-xs text-slate-400 sm:ml-2">
-                Referência: <span className="text-slate-200">{buildBibleReference() || '—'}</span>
-                {bibleLoading ? ' (carregando livros...)' : ''}
-              </div>
-            </div>
-            <label className="flex items-center gap-2 text-sm text-slate-300">
-              <input
-                type="checkbox"
-                checked={verseQuick}
-                onChange={(e) => setVerseQuick(e.target.checked)}
-              />
-              Abrir como apresentação rápida (mantém a apresentação atual, ex.: PPT)
-            </label>
-          </div>
-        ) : (
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              className={inputClass}
-              value={libraryQuery}
-              onChange={(e) => setLibraryQuery(e.target.value)}
-              placeholder={libraryTab === 'songs' ? 'Buscar música pelo título, letra ou artista' : 'Buscar texto pelo título'}
-              onKeyDown={(e) => e.key === 'Enter' && searchLibrary()}
-            />
-            <button onClick={searchLibrary} className="bg-blue-700 hover:bg-blue-600 px-4 py-2 rounded text-sm whitespace-nowrap">
-              Buscar
-            </button>
-          </div>
         )}
 
-        <p className="text-xs text-slate-500">
-          {libraryTab === 'verse'
-            ? 'Selecione a versão, o livro, o capítulo e o versículo. O nome do livro segue o idioma da versão escolhida.'
-            : 'A busca consulta a API oficial do Holyrics (SearchLyrics / SearchText).'}
-        </p>
-
-        {libraryMessage && <p className="text-xs text-slate-300">{libraryMessage}</p>}
-
-        {libraryTab !== 'verse' && libraryResults.length > 0 && (
-          <div className="space-y-1 max-h-72 overflow-auto">
-            {libraryResults.map((item) => (
-              <div key={item.id} className="bg-slate-900 p-2 rounded flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-sm font-medium truncate">{item.title || '(sem título)'}</div>
-                  <div className="text-xs text-slate-500 truncate">{item.artist || item.folder || ''}</div>
-                </div>
-                <button
-                  onClick={() => (libraryTab === 'songs' ? showSong(item.id) : showTextItem(item.id))}
-                  className="bg-green-700 hover:bg-green-600 px-3 py-1.5 rounded text-xs flex-shrink-0"
-                >
-                  Exibir
-                </button>
-              </div>
-            ))}
-          </div>
+        {section === 'iniciar' && (
+          <IniciarSection
+            libraryTab={libraryTab}
+            onLibraryTab={(tab) => {
+              setLibraryTab(tab);
+              setLibraryResults([]);
+              setLibraryMessage('');
+            }}
+            libraryQuery={libraryQuery}
+            onLibraryQuery={setLibraryQuery}
+            libraryResults={libraryResults}
+            libraryMessage={libraryMessage}
+            onSearch={searchLibrary}
+            onShowItem={(id) => (libraryTab === 'songs' ? showSong(id) : showTextItem(id))}
+            bibleVersions={bibleVersions}
+            bibleVersion={bibleVersion}
+            onBibleVersion={changeBibleVersion}
+            bibleBooks={bibleBooks}
+            bibleBookId={bibleBookId}
+            onBibleBookId={setBibleBookId}
+            bibleChapter={bibleChapter}
+            onBibleChapter={setBibleChapter}
+            bibleVerse={bibleVerse}
+            onBibleVerse={setBibleVerse}
+            bibleVerseEnd={bibleVerseEnd}
+            onBibleVerseEnd={setBibleVerseEnd}
+            bibleLoading={bibleLoading}
+            verseQuick={verseQuick}
+            onVerseQuick={setVerseQuick}
+            reference={buildBibleReference()}
+            onShowVerse={showVerse}
+          />
         )}
-      </section>
 
+        {section === 'config' && (<>
       <section className={cardClass}>
         <button
           type="button"
@@ -636,7 +507,7 @@ export default function AdminPage() {
           className="w-full flex items-center justify-between gap-2 flex-wrap text-left"
         >
           <h2 className="font-semibold">Compatibilidade dos recursos</h2>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-ohc-muted">
             {compatibilityVersion ? `Holyrics ${compatibilityVersion}` : 'versão não detectada'}
             {' • '}
             {compatAvailable} disp. · {compatUnverified} não verif. · {compatUnavailable} indisp.
@@ -645,7 +516,7 @@ export default function AdminPage() {
         </button>
         {compatOpen && (
           <>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-ohc-muted">
               Disponível = a versão conectada atende ao requisito e o comportamento foi verificado.
               Não verificado = a versão atende, mas o comportamento ainda não foi confirmado.
             </p>
@@ -655,17 +526,17 @@ export default function AdminPage() {
                 return (
                   <div
                     key={f.key}
-                    className="bg-slate-900 p-2 rounded text-sm flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3"
+                    className="bg-ohc-canvas p-2 rounded text-sm flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3"
                   >
                     <div className="flex-1 min-w-0">
                       <div className="font-medium">{f.name}</div>
-                      <div className="text-xs text-slate-500">
+                      <div className="text-xs text-ohc-muted">
                         mín. {f.minVersion}
                         {f.note ? ` • ${f.note}` : ''}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-ohc-muted">
                         Controller: {f.implemented ? 'usa' : 'não usa'}
                       </span>
                       <span className={`text-xs px-2 py-0.5 rounded ${badge.className}`}>
@@ -683,7 +554,7 @@ export default function AdminPage() {
       <section className={cardClass}>
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Integração com Holyrics</h2>
-          <button onClick={loadSettings} className="text-xs text-slate-400 hover:text-slate-200">Recarregar</button>
+          <button onClick={loadSettings} className="text-xs text-ohc-muted hover:text-ohc-text">Recarregar</button>
         </div>
         {settingsForm ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -740,30 +611,32 @@ export default function AdminPage() {
               </label>
             </div>
             <div className="sm:col-span-2 flex items-center gap-3">
-              <button onClick={saveSettings} className="bg-blue-700 hover:bg-blue-600 px-4 py-2 rounded text-sm">Salvar configurações</button>
-              {settingsMessage && <span className="text-xs text-slate-400">{settingsMessage}</span>}
+              <button onClick={saveSettings} className="bg-ohc-primary hover:bg-sky-800 px-4 py-2 rounded text-sm">Salvar configurações</button>
+              {settingsMessage && <span className="text-xs text-ohc-muted">{settingsMessage}</span>}
             </div>
-            <p className="sm:col-span-2 text-xs text-slate-500">
+            <p className="sm:col-span-2 text-xs text-ohc-muted">
               A porta do servidor web só é aplicada após reiniciar o controller. O token nunca é exibido ao navegador.
             </p>
           </div>
         ) : (
-          <p className="text-sm text-slate-400">Carregando...</p>
+          <p className="text-sm text-ohc-muted">Carregando...</p>
         )}
       </section>
+        </>)}
 
+        {section === 'pessoas' && (<>
       <section className={cardClass}>
         <h2 className="font-semibold">Dispositivos conectados</h2>
         {clients.length === 0 ? (
-          <p className="text-sm text-slate-400">Nenhum dispositivo conectado.</p>
+          <p className="text-sm text-ohc-muted">Nenhum dispositivo conectado.</p>
         ) : (
           <div className="space-y-2">
             {clients.map((c) => (
-              <div key={c.socketId} className="bg-slate-900 p-2 rounded text-sm flex flex-wrap gap-x-4 gap-y-1">
+              <div key={c.socketId} className="bg-ohc-canvas p-2 rounded text-sm flex flex-wrap gap-x-4 gap-y-1">
                 <span className="font-semibold">{CLIENT_TYPE_LABEL[c.type]}</span>
                 <span>{c.name}</span>
-                <span className="text-slate-400">{c.ip || '—'}</span>
-                <span className="text-slate-500 text-xs">desde {formatTime(c.connectedAt)}</span>
+                <span className="text-ohc-muted">{c.ip || '—'}</span>
+                <span className="text-ohc-muted text-xs">desde {formatTime(c.connectedAt)}</span>
               </div>
             ))}
           </div>
@@ -780,7 +653,7 @@ export default function AdminPage() {
             placeholder="Nome do palestrante"
             className={inputClass}
           />
-          <button onClick={createSession} className="bg-blue-700 hover:bg-blue-600 px-4 py-2 rounded text-sm whitespace-nowrap">Criar sessão</button>
+          <button onClick={createSession} className="bg-ohc-primary hover:bg-sky-800 px-4 py-2 rounded text-sm whitespace-nowrap">Criar sessão</button>
         </div>
         <div className="flex flex-wrap gap-2">
           {PERMISSIONS.map((p) => (
@@ -800,12 +673,12 @@ export default function AdminPage() {
         </div>
 
         {sessions.filter((s) => !s.revoked).length === 0 && (
-          <p className="text-sm text-slate-400">Nenhuma sessão ativa.</p>
+          <p className="text-sm text-ohc-muted">Nenhuma sessão ativa.</p>
         )}
 
         <div className="space-y-2">
           {sessions.filter((s) => !s.revoked).map((s) => (
-            <div key={s.id} className="bg-slate-900 p-3 rounded text-sm space-y-2">
+            <div key={s.id} className="bg-ohc-canvas p-3 rounded text-sm space-y-2">
               <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -814,17 +687,17 @@ export default function AdminPage() {
                       {s.blocked ? 'Bloqueado' : 'Ativo'}
                     </span>
                   </div>
-                  <div className="text-slate-400 text-xs mt-1">{s.permissions.join(', ')}</div>
-                  <div className="text-slate-500 text-xs break-all mt-1">{presenterUrl(s.token)}</div>
+                  <div className="text-ohc-muted text-xs mt-1">{s.permissions.join(', ')}</div>
+                  <div className="text-ohc-muted text-xs break-all mt-1">{presenterUrl(s.token)}</div>
                 </div>
                 <div className="flex flex-wrap gap-2 flex-shrink-0">
-                  <button onClick={() => openQr(s)} className="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded text-xs">QR Code</button>
-                  <button onClick={() => copyLink(presenterUrl(s.token))} className="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded text-xs">Copiar link</button>
-                  <button onClick={() => toggleBlock(s)} className="bg-yellow-700 hover:bg-yellow-600 px-3 py-2 rounded text-xs">
+                  <button onClick={() => openQr(s)} className="bg-ohc-surface2 hover:bg-slate-600 px-3 py-2 rounded text-xs">QR Code</button>
+                  <button onClick={() => copyLink(presenterUrl(s.token))} className="bg-ohc-surface2 hover:bg-slate-600 px-3 py-2 rounded text-xs">Copiar link</button>
+                  <button onClick={() => toggleBlock(s)} className="bg-ohc-warn-bg hover:bg-amber-900 px-3 py-2 rounded text-xs">
                     {s.blocked ? 'Liberar' : 'Bloquear'}
                   </button>
-                  <button onClick={() => startEditPerms(s)} className="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded text-xs">Permissões</button>
-                  <button onClick={() => revoke(s.id)} className="bg-red-700 hover:bg-red-600 px-3 py-2 rounded text-xs">Revogar</button>
+                  <button onClick={() => startEditPerms(s)} className="bg-ohc-surface2 hover:bg-slate-600 px-3 py-2 rounded text-xs">Permissões</button>
+                  <button onClick={() => revoke(s.id)} className="bg-ohc-danger-bg hover:bg-red-900 px-3 py-2 rounded text-xs">Revogar</button>
                 </div>
               </div>
 
@@ -847,8 +720,8 @@ export default function AdminPage() {
                     ))}
                   </div>
                   <div className="flex gap-2">
-                    <button onClick={() => savePerms(s.id)} className="bg-blue-700 hover:bg-blue-600 px-3 py-1.5 rounded text-xs">Salvar</button>
-                    <button onClick={() => setEditingSession(null)} className="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded text-xs">Cancelar</button>
+                    <button onClick={() => savePerms(s.id)} className="bg-ohc-primary hover:bg-sky-800 px-3 py-1.5 rounded text-xs">Salvar</button>
+                    <button onClick={() => setEditingSession(null)} className="bg-ohc-surface2 hover:bg-slate-600 px-3 py-1.5 rounded text-xs">Cancelar</button>
                   </div>
                 </div>
               )}
@@ -856,36 +729,44 @@ export default function AdminPage() {
           ))}
         </div>
       </section>
+        </>)}
 
+        {section === 'config' && (
+      <LowerThirdManager password={password} />
+        )}
+
+        {section === 'logs' && (
       <section className={cardClass}>
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="font-semibold">Logs recentes</h2>
           <div className="flex gap-2">
-            <button onClick={() => refresh()} className="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded text-xs">Atualizar</button>
-            <button onClick={() => exportLog('server')} className="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded text-xs">Exportar server.log</button>
-            <button onClick={() => exportLog('error')} className="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded text-xs">Exportar error.log</button>
+            <button onClick={() => refresh()} className="bg-ohc-surface2 hover:bg-slate-600 px-3 py-1.5 rounded text-xs">Atualizar</button>
+            <button onClick={() => exportLog('server')} className="bg-ohc-surface2 hover:bg-slate-600 px-3 py-1.5 rounded text-xs">Exportar server.log</button>
+            <button onClick={() => exportLog('error')} className="bg-ohc-surface2 hover:bg-slate-600 px-3 py-1.5 rounded text-xs">Exportar error.log</button>
           </div>
         </div>
-        <pre className="text-xs bg-slate-900 p-2 rounded overflow-auto max-h-48">
+        <pre className="text-xs bg-ohc-canvas p-2 rounded overflow-auto max-h-48">
           {logs.join('\n')}
         </pre>
       </section>
+        )}
+      </AdminShell>
 
       {qrOpen && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50" onClick={() => setQrOpen(false)}>
-          <div className="bg-slate-800 rounded-lg p-4 max-w-sm w-full space-y-3" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-ohc-surface rounded-lg p-4 max-w-sm w-full space-y-3" onClick={(e) => e.stopPropagation()}>
             <h2 className="font-semibold text-center">Acesso do palestrante</h2>
             {qrImage && <img src={qrImage} alt="QR Code do link do palestrante" className="w-full rounded bg-white p-2" />}
-            <div className="text-xs text-slate-400 break-all">{qrLink}</div>
+            <div className="text-xs text-ohc-muted break-all">{qrLink}</div>
             <div className="flex gap-2">
-              <button onClick={() => copyLink(qrLink)} className="flex-1 bg-blue-700 hover:bg-blue-600 px-3 py-2 rounded text-sm">
+              <button onClick={() => copyLink(qrLink)} className="flex-1 bg-ohc-primary hover:bg-sky-800 px-3 py-2 rounded text-sm">
                 {copied ? 'Copiado!' : 'Copiar link'}
               </button>
-              <button onClick={() => setQrOpen(false)} className="flex-1 bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded text-sm">Fechar</button>
+              <button onClick={() => setQrOpen(false)} className="flex-1 bg-ohc-surface2 hover:bg-slate-600 px-3 py-2 rounded text-sm">Fechar</button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
