@@ -19,6 +19,9 @@ logs/
 .vscode/
 .idea/
 
+# Configuração local do ECC (onboarding por projeto)
+/.claude/
+
 # Sistema
 .DS_Store
 Thumbs.db
