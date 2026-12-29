@@ -41,5 +41,10 @@ bash server/scripts/release.sh      # compila binários e publica no GitHub Rele
 - O token do Holyrics existe apenas no backend e nunca deve ser enviado ao frontend nem
   registrado em log em texto aberto.
 - Entradas principais: `server/src/index.ts`, `server/src/launcher.ts`, `server/src/app.ts`.
+- Sistema de overlays: `server/src/overlayService.ts` (cenas + elementos),
+  `client/src/components/overlay/` (canvas, elementos e design) e as páginas
+  `client/src/pages/OverlayScreen.tsx` (`/overlays`) e `OverlayDock.tsx`
+  (`/overlaydock`). Persistência em `data/overlays.json`; a migração dos
+  presets antigos de lower third lê `data/lower-thirds.json` (preservado).
 - `docs/` é o site de download/tutorial (GitHub Pages). README, CHANGELOG e docs são em pt-BR.
 - `.claude/` contém a configuração local do ECC e está no `.gitignore`.

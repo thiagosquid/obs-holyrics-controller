@@ -22,6 +22,9 @@ logs/
 # Configuração local do ECC (onboarding por projeto)
 /.claude/
 
+# Estado de ferramentas de escrita (quiron)
+/.README.md.quiron.json
+
 # Sistema
 .DS_Store
 Thumbs.db

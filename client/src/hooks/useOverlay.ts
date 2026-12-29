@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
-import type { LowerThirdState } from '../types';
+import type { OverlayState } from '../types';
 
 /**
- * Socket dedicado ao overlay `/lowerthird`.
- * Sem token/senha: o servidor libera o dock pelo referer da página.
+ * Socket dedicado ao overlay `/overlays` e ao dock `/overlaydock`.
+ * Sem token/senha: o servidor libera pelo referer da página.
  */
-export function useLowerThird() {
+export function useOverlay() {
   const socketRef = useRef<Socket | null>(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
-  const [state, setState] = useState<LowerThirdState | null>(null);
+  const [state, setState] = useState<OverlayState | null>(null);
 
   useEffect(() => {
     const socket = io();
@@ -30,7 +30,7 @@ export function useLowerThird() {
       setConnected(false);
     });
 
-    socket.on('lowerThird', (newState: LowerThirdState) => {
+    socket.on('overlay', (newState: OverlayState) => {
       setState(newState);
     });
 
@@ -42,9 +42,9 @@ export function useLowerThird() {
   // Primeira pintura imediata: o endpoint é público justamente para o overlay.
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/lower-thirds/state')
+    fetch('/api/overlay/state')
       .then((res) => res.json())
-      .then((res: { status?: string; presets?: LowerThirdState['presets']; activePresetId?: string | null }) => {
+      .then((res: { status?: string; presets?: OverlayState['presets']; activePresetId?: string | null }) => {
         if (cancelled || res?.status !== 'ok') return;
         setState((prev) =>
           prev ?? { presets: res.presets ?? [], activePresetId: res.activePresetId ?? null }

@@ -2,13 +2,19 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import fs from 'fs';
 import path from 'path';
-import type { AppSettings, ClientInfo, LowerThirdStyle } from '../types';
+import type { AppSettings, ClientInfo, OverlayElement, OverlayTheme } from '../types';
 import { saveSettings, LOGS_DIR } from '../config';
 import { HolyricsApiService } from '../holyricsApiService';
 import { StateManager } from '../stateManager';
 import { SessionManager } from '../sessionManager';
 import { StageViewService } from '../stageViewService';
-import { LowerThirdService, sanitizeLowerThirdStyle } from '../lowerThirdService';
+import { OverlayService, isOverlayElementType } from '../overlayService';
+import {
+  LowerThirdAssetError,
+  parseAssetDataUri,
+  resolveAssetPath,
+  saveAsset,
+} from '../lowerThirdAssets';
 import { getLocalIp } from '../network';
 import { buildCompatibility } from '../compatibility';
 import { logger } from '../logger';
@@ -18,7 +24,7 @@ interface RouterDeps {
   onSessionRevoked: (sessionToken: string) => void;
   getClients: () => ClientInfo[];
   stageViewService: StageViewService;
-  lowerThirdService: LowerThirdService;
+  overlayService: OverlayService;
 }
 
 function clampInt(value: unknown, fallback: number, min: number, max: number): number {
@@ -44,6 +50,25 @@ export function createApiRouter(
     res.status(401).json({ status: 'error', error: 'Não autorizado' });
   }
 
+  /**
+   * Libera a operação do dock de overlays sem senha, mas somente quando o
+   * pedido vem da própria máquina (loopback). O dock mora no OBS, que roda no
+   * mesmo computador do servidor; um dispositivo da rede não consegue usá-lo.
+   */
+  function requireAdminOrLocalDock(req: Request, res: Response, next: () => void) {
+    const password = req.headers['x-admin-password'] as string | undefined;
+    if (password && bcrypt.compareSync(password, settings.admin.passwordHash)) {
+      return next();
+    }
+    const remote = req.socket.remoteAddress || '';
+    const isLoopback = remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+    const referer = String(req.headers.referer || '');
+    if (isLoopback && referer.includes('/overlaydock')) {
+      return next();
+    }
+    res.status(401).json({ status: 'error', error: 'Não autorizado' });
+  }
+
   function requireDockOrAdmin(req: Request, res: Response, next: () => void) {
     const password = req.headers['x-admin-password'] as string | undefined;
     if (password && bcrypt.compareSync(password, settings.admin.passwordHash)) {
@@ -54,7 +79,8 @@ export function createApiRouter(
       referer.includes('/lyrics') ||
       referer.includes('/slides') ||
       referer.includes('/bible') ||
-      referer.includes('/lowerthird')
+      referer.includes('/overlays') ||
+      referer.includes('/overlaydock')
     ) {
       return next();
     }
@@ -429,55 +455,137 @@ export function createApiRouter(
     res.json({ status: ok ? 'ok' : 'error' });
   });
 
-  // Lower thirds: leitura pública para o overlay do OBS (Browser Source sem senha)
-  router.get('/lower-thirds/state', (req, res) => {
-    res.json({ status: 'ok', ...deps.lowerThirdService.getState() });
+  // Overlays: leitura pública para o Browser Source do OBS (sem senha)
+  router.get('/overlay/state', (req, res) => {
+    res.json({ status: 'ok', ...deps.overlayService.getState() });
   });
 
-  router.get('/admin/lower-thirds', requireAdmin, (req, res) => {
-    res.json({ status: 'ok', ...deps.lowerThirdService.getState() });
+  // Imagens de fundo: público para o Browser Source do OBS carregar o arquivo.
+  router.get('/lt-assets/:file', (req, res) => {
+    const full = resolveAssetPath(String(req.params.file || ''));
+    if (!full || !fs.existsSync(full)) return res.status(404).end();
+
+    const ext = path.extname(full).toLowerCase();
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-cache');
+    if (ext === '.svg') {
+      res.setHeader('Content-Type', 'image/svg+xml');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    } else {
+      res.setHeader('Content-Type', 'image/png');
+    }
+    res.sendFile(full);
   });
 
-  router.post('/admin/lower-thirds', requireAdmin, (req, res) => {
+  router.get('/admin/overlays', requireAdmin, (req, res) => {
+    res.json({ status: 'ok', ...deps.overlayService.getState() });
+  });
+
+  router.post('/admin/overlays/upload', requireAdmin, (req, res) => {
+    try {
+      const asset = parseAssetDataUri(req.body?.data);
+      res.json({ status: 'ok', url: saveAsset(asset) });
+    } catch (err) {
+      const message =
+        err instanceof LowerThirdAssetError ? err.message : 'Falha ao processar imagem';
+      logger.warn('Falha no upload de fundo do overlay:', err);
+      res.status(400).json({ status: 'error', error: message });
+    }
+  });
+
+  router.post('/admin/overlays', requireAdmin, (req, res) => {
     const name = String(req.body?.name || '').trim().slice(0, 100);
     if (!name) return res.status(400).json({ status: 'error', error: 'Nome ausente' });
 
-    const preset = deps.lowerThirdService.create({
+    const preset = deps.overlayService.create({
       name,
-      style: sanitizeLowerThirdStyle(req.body?.style),
+      theme: req.body?.theme,
+      elements: Array.isArray(req.body?.elements) ? req.body.elements : undefined,
     });
     res.json({ status: 'ok', preset });
   });
 
-  router.post('/admin/lower-thirds/active', requireAdmin, (req, res) => {
+  router.post('/admin/overlays/active', requireAdmin, (req, res) => {
     const rawId = req.body?.id;
     const id = rawId === undefined || rawId === null || rawId === '' ? null : String(rawId);
-    const ok = deps.lowerThirdService.setActive(id);
-    if (!ok) return res.status(404).json({ status: 'error', error: 'Preset não encontrado' });
-    res.json({ status: 'ok', ...deps.lowerThirdService.getState() });
+    const ok = deps.overlayService.setActive(id);
+    if (!ok) return res.status(404).json({ status: 'error', error: 'Cena não encontrada' });
+    res.json({ status: 'ok', ...deps.overlayService.getState() });
   });
 
-  router.post('/admin/lower-thirds/:id', requireAdmin, (req, res) => {
-    const patch: { name?: string; style?: Partial<LowerThirdStyle> } = {};
+  router.post('/admin/overlays/:id', requireAdmin, (req, res) => {
+    const patch: {
+      name?: string;
+      theme?: Partial<OverlayTheme>;
+      elements?: OverlayElement[];
+    } = {};
 
     if (req.body?.name !== undefined) {
       const name = String(req.body.name || '').trim().slice(0, 100);
       if (!name) return res.status(400).json({ status: 'error', error: 'Nome ausente' });
       patch.name = name;
     }
-    if (req.body?.style && typeof req.body.style === 'object') {
-      patch.style = req.body.style as Partial<LowerThirdStyle>;
+    if (req.body?.theme && typeof req.body.theme === 'object') {
+      patch.theme = req.body.theme as Partial<OverlayTheme>;
+    }
+    if (Array.isArray(req.body?.elements)) {
+      patch.elements = req.body.elements as OverlayElement[];
     }
 
-    const preset = deps.lowerThirdService.update(req.params.id, patch);
-    if (!preset) return res.status(404).json({ status: 'error', error: 'Preset não encontrado' });
+    const preset = deps.overlayService.update(req.params.id, patch);
+    if (!preset) return res.status(404).json({ status: 'error', error: 'Cena não encontrada' });
     res.json({ status: 'ok', preset });
   });
 
-  router.post('/admin/lower-thirds/:id/delete', requireAdmin, (req, res) => {
-    const ok = deps.lowerThirdService.remove(req.params.id);
-    if (!ok) return res.status(404).json({ status: 'error', error: 'Preset não encontrado' });
+  router.post('/admin/overlays/:id/delete', requireAdmin, (req, res) => {
+    const ok = deps.overlayService.remove(req.params.id);
+    if (!ok) return res.status(404).json({ status: 'error', error: 'Cena não encontrada' });
     res.json({ status: 'ok' });
+  });
+
+  router.post('/admin/overlays/:id/theme', requireAdmin, (req, res) => {
+    const preset = deps.overlayService.update(req.params.id, {
+      theme: req.body?.theme,
+    });
+    if (!preset) return res.status(404).json({ status: 'error', error: 'Cena não encontrada' });
+    res.json({ status: 'ok', preset });
+  });
+
+  router.post('/admin/overlays/:id/elements', requireAdmin, (req, res) => {
+    const type = req.body?.type;
+    if (!isOverlayElementType(type)) {
+      return res.status(400).json({ status: 'error', error: 'Tipo de elemento inválido' });
+    }
+    const preset = deps.overlayService.addElement(req.params.id, type);
+    if (!preset) return res.status(404).json({ status: 'error', error: 'Cena não encontrada' });
+    res.json({ status: 'ok', preset });
+  });
+
+  router.post('/admin/overlays/:id/elements/:elementId', requireAdmin, (req, res) => {
+    const preset = deps.overlayService.updateElement(
+      req.params.id,
+      req.params.elementId,
+      req.body?.element
+    );
+    if (!preset) return res.status(404).json({ status: 'error', error: 'Elemento não encontrado' });
+    res.json({ status: 'ok', preset });
+  });
+
+  router.post('/admin/overlays/:id/elements/:elementId/visible', requireAdminOrLocalDock, (req, res) => {
+    const visible = req.body?.visible !== false;
+    const preset = deps.overlayService.setElementVisible(
+      req.params.id,
+      req.params.elementId,
+      visible
+    );
+    if (!preset) return res.status(404).json({ status: 'error', error: 'Elemento não encontrado' });
+    res.json({ status: 'ok', preset });
+  });
+
+  router.post('/admin/overlays/:id/elements/:elementId/delete', requireAdmin, (req, res) => {
+    const preset = deps.overlayService.removeElement(req.params.id, req.params.elementId);
+    if (!preset) return res.status(404).json({ status: 'error', error: 'Elemento não encontrado' });
+    res.json({ status: 'ok', preset });
   });
 
   router.get('/admin/library/songs', requireAdmin, async (req, res) => {

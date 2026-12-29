@@ -5,6 +5,43 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e o projeto adere ao [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.1.0] - 2026-12-29
+
+### Adicionado
+
+- **Sistema de overlays para igreja**: no lugar de um único lower third com um
+  preset ativo, o OHC agora compõe uma **cena** com vários elementos
+  simultâneos, cada um com ligação/desligação própria.
+  - Elementos do primeiro lote: **nome/preletor**, **redes sociais**,
+    **oferta com QR Code** (Pix) e **agenda** de cultos.
+  - **Tema global** (fundo, dourado dos fios, cores do texto, fonte e raio dos
+    cantos) aplicado a todos os elementos.
+  - **Posição livre**: cada elemento tem x, y, largura e altura em unidades de
+    design (1920×1080), ajustáveis por arraste no editor ou por campo numérico.
+  - **Dock no OBS** (`/overlaydock`): uma aba por tipo de elemento, com ponto
+    vermelho indicando o que está no ar e botão de liga/desliga. Funciona sem
+    senha quando o OBS roda na mesma máquina do OHC.
+  - **Editor com preview ao vivo** no painel administrativo, com arrasto dos
+    elementos diretamente no preview.
+  - Upload de imagem de fundo (PNG/SVG) por elemento, com validação de formato,
+    tamanho (2 MB) e dimensão (1100×112) e sanitização de SVG.
+
+### Alterado
+
+- O overlay passou de `/lowerthird` para `/overlays` e o dock novo é
+  `/overlaydock`.
+- Os presets de lower third existentes foram **convertidos** em cenas com um
+  elemento "Nome". O arquivo `data/lower-thirds.json` original é preservado e
+  serve apenas como fonte da migração.
+- Estado dos overlays persistido em `data/overlays.json`.
+
+### Corrigido
+
+- A rota de edição de elemento ignorava o identificador na URL e substituía a
+  lista inteira de elementos da cena; agora mescla apenas o elemento indicado.
+- O preview do editor não media o canvas quando a cena ainda não havia
+  carregado, e os elementos apareciam cortados.
+
 ## [1.0.3] - 2026-11-23
 
 ### Adicionado

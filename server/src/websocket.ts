@@ -4,14 +4,14 @@ import bcrypt from 'bcryptjs';
 import type {
   AppSettings,
   ClientInfo,
-  LowerThirdState,
+  OverlayState,
   PresenterPermission,
   PresentationState,
 } from './types';
 import { StateManager } from './stateManager';
 import { CommandQueue } from './commandQueue';
 import { SessionManager } from './sessionManager';
-import { LowerThirdService } from './lowerThirdService';
+import { OverlayService } from './overlayService';
 import { logger } from './logger';
 
 export function createWebSocket(
@@ -20,7 +20,7 @@ export function createWebSocket(
   stateManager: StateManager,
   commandQueue: CommandQueue,
   sessionManager: SessionManager,
-  lowerThirdService: LowerThirdService
+  overlayService: OverlayService
 ) {
   const io = new SocketServer(httpServer, {
     cors: { origin: '*' },
@@ -63,7 +63,8 @@ export function createWebSocket(
       referer.includes('/lyrics') ||
       referer.includes('/slides') ||
       referer.includes('/bible') ||
-      referer.includes('/lowerthird')
+      referer.includes('/overlays') ||
+      referer.includes('/overlaydock')
     ) {
       (socket as any).clientInfo = {
         socketId: socket.id,
@@ -86,7 +87,7 @@ export function createWebSocket(
 
     // Envia estado atual
     socket.emit('state', stateManager.getState());
-    socket.emit('lowerThird', lowerThirdService.getState());
+    socket.emit('overlay', overlayService.getState());
 
     socket.on('command', async (payload: { type: string; params?: Record<string, unknown> }) => {
       const info = clients.get(socket.id);
@@ -133,12 +134,12 @@ export function createWebSocket(
     const onStateChange = (state: PresentationState) => socket.emit('state', state);
     stateManager.on('change', onStateChange);
 
-    const onLowerThird = (state: LowerThirdState) => socket.emit('lowerThird', state);
-    lowerThirdService.on('change', onLowerThird);
+    const onOverlay = (state: OverlayState) => socket.emit('overlay', state);
+    overlayService.on('change', onOverlay);
 
     socket.on('disconnect', () => {
       stateManager.off('change', onStateChange);
-      lowerThirdService.off('change', onLowerThird);
+      overlayService.off('change', onOverlay);
       clients.delete(socket.id);
       logger.info(`Cliente desconectado: ${info.isAdmin ? 'admin' : info.isDock ? 'dock' : info.sessionId || 'anon'}`);
     });

@@ -105,33 +105,109 @@ export interface ClientInfo {
   ip?: string;
 }
 
-export type LowerThirdPosition =
-  | 'top-left'
-  | 'top-center'
-  | 'top-right'
-  | 'bottom-left'
-  | 'bottom-center'
-  | 'bottom-right';
+/* ---------------------------------------------------------------------------
+ * Sistema de overlays para igreja
+ *
+ * Um preset passa a ser um CONJUNTO de elementos (não um elemento só), cada um
+ * com on/off próprio, posição livre em unidades de design (1920x1080) e
+ * herança de um tema global.
+ * ------------------------------------------------------------------------- */
 
-export interface LowerThirdStyle {
-  title: string;
-  subtitle: string;
-  backgroundColor: string; // hex "#RRGGBB" ou "rgba(...)" para transparência
-  textColor: string; // hex "#RRGGBB"
-  position: LowerThirdPosition;
-  fontSize: number; // px do título
+export type OverlayElementType = 'name' | 'social' | 'offering' | 'schedule';
+
+export interface OverlayTheme {
+  fontFamily: string;
+  accentColor: string;
+  textColor: string;
+  subtitleColor: string;
+  backgroundColor: string;
+  radius: number;
 }
 
-export interface LowerThirdPreset {
+export interface OverlayElementBase {
+  id: string;
+  type: OverlayElementType;
+  visible: boolean;
+  /** Posição e tamanho em unidades de design (1920x1080). */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  zIndex: number;
+}
+
+export interface NameElementContent {
+  name: string;
+  role: string;
+  showRole: boolean;
+  backgroundImage: string | null;
+  fontSize: number;
+}
+
+export interface NameElement extends OverlayElementBase {
+  type: 'name';
+  content: NameElementContent;
+}
+
+export interface SocialNetwork {
+  network: string;
+  handle: string;
+}
+
+export interface SocialElementContent {
+  networks: SocialNetwork[];
+  /** Milissegundos entre a troca de rede; 0 = mostra todas de uma vez. */
+  intervalMs: number;
+}
+
+export interface SocialElement extends OverlayElementBase {
+  type: 'social';
+  content: SocialElementContent;
+}
+
+export interface OfferingElementContent {
+  label: string;
+  /** Chave Pix ou URL usada para gerar o QR Code. */
+  qrPayload: string;
+  details: string;
+}
+
+export interface OfferingElement extends OverlayElementBase {
+  type: 'offering';
+  content: OfferingElementContent;
+}
+
+export interface ScheduleDay {
+  label: string;
+  time: string;
+}
+
+export interface ScheduleElementContent {
+  days: ScheduleDay[];
+}
+
+export interface ScheduleElement extends OverlayElementBase {
+  type: 'schedule';
+  content: ScheduleElementContent;
+}
+
+export type OverlayElement =
+  | NameElement
+  | SocialElement
+  | OfferingElement
+  | ScheduleElement;
+
+export interface OverlayPreset {
   id: string;
   name: string;
-  style: LowerThirdStyle;
+  theme: OverlayTheme;
+  elements: OverlayElement[];
   createdAt: string;
   updatedAt: string;
 }
 
-export interface LowerThirdState {
-  presets: LowerThirdPreset[];
+export interface OverlayState {
+  presets: OverlayPreset[];
   activePresetId: string | null; // null = nada exibido
   updatedAt?: string;
 }

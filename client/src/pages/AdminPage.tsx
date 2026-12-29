@@ -6,7 +6,7 @@ import { IniciarSection } from './admin/IniciarSection';
 import { LoginScreen } from './admin/LoginScreen';
 import { ADMIN_NAV, type AdminSection } from './admin/nav';
 import { cardClass, inputClass, labelClass } from './admin/classes';
-import LowerThirdManager from '../components/LowerThirdManager';
+import OverlayManager from '../components/OverlayManager';
 import type {
   AppSettings,
   BibleBook,
@@ -732,7 +732,7 @@ export default function AdminPage() {
         </>)}
 
         {section === 'config' && (
-      <LowerThirdManager password={password} />
+      <OverlayManager password={password} />
         )}
 
         {section === 'logs' && (

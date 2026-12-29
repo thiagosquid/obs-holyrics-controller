@@ -12,7 +12,7 @@ import { StateManager } from './stateManager';
 import { CommandQueue } from './commandQueue';
 import { SessionManager } from './sessionManager';
 import { StageViewService } from './stageViewService';
-import { LowerThirdService } from './lowerThirdService';
+import { OverlayService } from './overlayService';
 import { createApiRouter } from './routes/api';
 import { createWebSocket } from './websocket';
 
@@ -51,7 +51,7 @@ export function createOHCServer(settings: AppSettings): OHCHandle {
   );
   const sessionManager = new SessionManager();
   const stageViewService = new StageViewService(settings);
-  const lowerThirdService = new LowerThirdService();
+  const overlayService = new OverlayService();
 
   const { io, disconnectSession, getClients } = createWebSocket(
     server,
@@ -59,7 +59,7 @@ export function createOHCServer(settings: AppSettings): OHCHandle {
     stateManager,
     commandQueue,
     sessionManager,
-    lowerThirdService
+    overlayService
   );
 
   app.use(
@@ -68,7 +68,7 @@ export function createOHCServer(settings: AppSettings): OHCHandle {
       onSessionRevoked: disconnectSession,
       getClients,
       stageViewService,
-      lowerThirdService,
+      overlayService,
     })
   );
 
@@ -77,7 +77,15 @@ export function createOHCServer(settings: AppSettings): OHCHandle {
   app.use(express.static(publicDir));
 
   // Redirecionamentos amigáveis
-  for (const route of ['/admin', '/lyrics', '/bible', '/slides', '/presenter', '/lowerthird']) {
+  for (const route of [
+    '/admin',
+    '/lyrics',
+    '/bible',
+    '/slides',
+    '/presenter',
+    '/overlays',
+    '/overlaydock',
+  ]) {
     app.get(route, (_req, res) => res.sendFile(indexHtml));
   }
 
